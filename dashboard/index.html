@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Hospital Waste Dashboard</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&family=Share+Tech+Mono&family=Exo+2:wght@300;400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+<style>
+*{ box-sizing:border-box; margin:0; padding:0; }
+
+body{
+  background:#050d14; color:#e0f2fe;
+  font-family:'Exo 2',sans-serif; min-height:100vh;
+  background-image:
+    radial-gradient(ellipse 80% 40% at 50% -10%, rgba(14,165,233,0.07), transparent),
+    linear-gradient(180deg,#050d14,#07111c);
+}
+
+header{
+  display:flex; justify-content:space-between; align-items:center;
+  padding:16px 28px; background:#0a1622;
+  border-bottom:1px solid #1a3a55;
+}
+.logo-area{ display:flex; gap:14px; align-items:center; }
+.logo-icon{
+  width:40px; height:40px;
+  background:linear-gradient(135deg,#0ea5e9,#06d6a0);
+  display:flex; align-items:center; justify-content:center;
+  border-radius:8px; font-size:20px;
+}
+.logo-text .title{ font-family:'Rajdhani'; font-weight:700; font-size:1.3rem; }
+.logo-text .sub{ font-family:'Share Tech Mono'; font-size:.7rem; color:#0ea5e9; }
+
+.header-right{ display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
+.clock{ font-family:'Share Tech Mono'; }
+.conn-badge{
+  font-family:'Share Tech Mono'; font-size:.65rem;
+  padding:2px 8px; border-radius:20px;
+  background:rgba(239,68,68,0.15); border:1px solid #ef4444; color:#ef4444;
+}
+.conn-badge.online{
+  background:rgba(6,214,160,0.15); border-color:#06d6a0; color:#06d6a0;
+}
+
+.dash{
+  display:grid; grid-template-columns:repeat(12,1fr);
+  gap:18px; padding:24px;
+}
+
+.card{
+  background:#0f1e2e; border:1px solid #1a3a55;
+  border-radius:10px; padding:18px;
+}
+.card-head{ display:flex; justify-content:space-between; margin-bottom:14px; }
+.card-title{ font-family:'Rajdhani'; letter-spacing:2px; font-size:.8rem; }
+
+.col-4{ grid-column:span 4 }
+.col-5{ grid-column:span 5 }
+.col-7{ grid-column:span 7 }
+.col-12{ grid-column:span 12 }
+
+/* AI detection card */
+.ai-object-display{ text-align:center; padding:10px 0; }
+.ai-object-icon{ font-size:3rem; margin-bottom:8px; }
+.ai-object-name{ font-family:'Rajdhani'; font-size:1.6rem; }
+
+/* Bins */
+.bins-row{ display:flex; gap:10px; }
+.bin-card{
+  flex:1; text-align:center; padding:12px;
+  border-radius:8px; background:#0a1622;
+  border:1px solid #1a3a55; transition:all .3s;
+}
+.bin-card.active{
+  border-color:#f59e0b;
+  box-shadow:0 0 15px rgba(245,158,11,0.4);
+}
+.bin-icon{ font-size:2rem; }
+.bin-num{ font-family:'Rajdhani'; font-size:.75rem; }
+.bin-label{ font-size:.7rem; color:#7db8d9; }
+.bin-status-badge{ margin-top:12px; text-align:center; font-family:'Share Tech Mono'; font-size:.7rem; }
+
+/* Stats */
+.stats-grid{ display:flex; gap:10px; }
+.stat-box{ flex:1; text-align:center; background:#0a1622; padding:12px; border-radius:8px; }
+.stat-val{ font-family:'Rajdhani'; font-size:1.8rem; }
+
+/* Camera */
+.cam-wrap{
+  position:relative; background:#020a10;
+  border:1px solid #1a3a55; border-radius:8px;
+  aspect-ratio:16/9;
+  display:flex; align-items:center; justify-content:center;
+  overflow:hidden;
+}
+#cam-video{ width:100%; height:100%; object-fit:cover; border-radius:8px; }
+.cam-placeholder{ font-family:'Share Tech Mono'; font-size:.8rem; color:#2a4a6a; }
+.btn-start-cam{
+  padding:6px 14px; border:1px solid #0ea5e9;
+  background:rgba(14,165,233,0.15); color:#0ea5e9;
+  border-radius:5px; cursor:pointer; font-family:'Share Tech Mono';
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-area">
+    <div class="logo-icon">🏥</div>
+    <div class="logo-text">
+      <div class="title">Smart Hospital Waste Monitoring</div>
+      <div class="sub">IoT · SENSOR DETECTION · ARDUINO CONTROL</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="clock" id="clock">--:--:--</div>
+    <div class="conn-badge" id="conn-badge">● OFFLINE</div>
+  </div>
+</header>
+
+<div class="dash">
+
+  <!-- DETECTED OBJECT -->
+  <div class="card col-4">
+    <div class="card-head"><span class="card-title">DETECTED OBJECT</span></div>
+    <div class="ai-object-display">
+      <div id="ai-icon" class="ai-object-icon">⏳</div>
+      <div id="ai-name" class="ai-object-name">Waiting</div>
+    </div>
+  </div>
+
+  <!-- BINS STATUS -->
+  <div class="card col-4">
+    <div class="card-head"><span class="card-title">HARDWARE BINS</span></div>
+    <div class="bins-row">
+      <div id="bin1" class="bin-card">
+        <span class="bin-icon">🗑️</span>
+        <div class="bin-num">Bin 1</div>
+        <div class="bin-label">Cotton</div>
+      </div>
+      <div id="bin2" class="bin-card">
+        <span class="bin-icon">🗑️</span>
+        <div class="bin-num">Bin 2</div>
+        <div class="bin-label">Syringe</div>
+      </div>
+      <div id="bin3" class="bin-card">
+        <span class="bin-icon">🗑️</span>
+        <div class="bin-num">Bin 3</div>
+        <div class="bin-label">Other</div>
+      </div>
+    </div>
+    <div id="bin-status-badge" class="bin-status-badge">Waiting for detection</div>
+  </div>
+
+  <!-- STATISTICS -->
+  <div class="card col-4">
+    <div class="card-head"><span class="card-title">STATISTICS</span></div>
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div id="cnt-cotton" class="stat-val">0</div>
+        Cotton
+      </div>
+      <div class="stat-box">
+        <div id="cnt-syringe" class="stat-val">0</div>
+        Syringe
+      </div>
+      <div class="stat-box">
+        <div id="cnt-other" class="stat-val">0</div>
+        Other
+      </div>
+    </div>
+  </div>
+
+  <!-- CHART -->
+  <div class="card col-5">
+    <div class="card-head"><span class="card-title">WASTE DISTRIBUTION</span></div>
+    <canvas id="pieChart"></canvas>
+  </div>
+
+  <!-- CAMERA -->
+  <div class="card col-7">
+    <div class="card-head">
+      <span class="card-title">CAMERA FEED</span>
+      <button class="btn-start-cam" onclick="toggleCamera()" id="cam-btn">START CAMERA</button>
+    </div>
+    <div class="cam-wrap">
+      <video id="cam-video" autoplay style="display:none"></video>
+      <span class="cam-placeholder" id="cam-placeholder">📷 Camera not started</span>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── Clock ─────────────────────────────────────
+setInterval(() => {
+  document.getElementById("clock").textContent = new Date().toLocaleTimeString()
+}, 1000)
+
+// ── Chart ─────────────────────────────────────
+const chart = new Chart(document.getElementById("pieChart"), {
+  type: "doughnut",
+  data: {
+    labels: ["Cotton", "Syringe", "Other"],
+    datasets: [{ data: [0, 0, 0], backgroundColor: ["#06d6a0", "#0ea5e9", "#f59e0b"] }]
+  },
+  options: {
+    plugins: { legend: { labels: { color: "#e0f2fe" } } }
+  }
+})
+
+// ── Dashboard polling ─────────────────────────
+const iconMap = {
+  cotton:  "🧻",
+  syringe: "💉",
+  other:   "🩹",
+  waiting: "⏳"
+}
+
+function updateDashboard() {
+  fetch("http://127.0.0.1:5000/data")
+    .then(r => r.json())
+    .then(data => {
+      document.getElementById("conn-badge").textContent = "● ONLINE"
+      document.getElementById("conn-badge").className   = "conn-badge online"
+
+      const obj = data.object
+      const bin = data.bin
+      const cnt = data.counts || {}
+
+      // Object display
+      document.getElementById("ai-name").textContent = obj
+      const key = obj.toLowerCase().includes("cotton")  ? "cotton"
+                : obj.toLowerCase().includes("syringe") ? "syringe"
+                : obj === "Waiting"                      ? "waiting"
+                : "other"
+      document.getElementById("ai-icon").textContent = iconMap[key] || "🩹"
+
+      // Bin highlight
+      ;["bin1","bin2","bin3"].forEach(id => document.getElementById(id).classList.remove("active"))
+      if      (bin.includes("Bin 1")) document.getElementById("bin1").classList.add("active")
+      else if (bin.includes("Bin 2")) document.getElementById("bin2").classList.add("active")
+      else if (bin.includes("Bin 3")) document.getElementById("bin3").classList.add("active")
+
+      document.getElementById("bin-status-badge").textContent = bin
+
+      // Counts (now from server)
+      document.getElementById("cnt-cotton").textContent  = cnt.cotton  ?? 0
+      document.getElementById("cnt-syringe").textContent = cnt.syringe ?? 0
+      document.getElementById("cnt-other").textContent   = cnt.other   ?? 0
+
+      chart.data.datasets[0].data = [cnt.cotton ?? 0, cnt.syringe ?? 0, cnt.other ?? 0]
+      chart.update()
+    })
+    .catch(() => {
+      document.getElementById("conn-badge").textContent = "● OFFLINE"
+      document.getElementById("conn-badge").className   = "conn-badge"
+    })
+}
+
+setInterval(updateDashboard, 1000)
+updateDashboard()
+
+// ── Camera ────────────────────────────────────
+let camStream = null
+async function toggleCamera() {
+  const video  = document.getElementById("cam-video")
+  const btn    = document.getElementById("cam-btn")
+  const placeholder = document.getElementById("cam-placeholder")
+
+  if (camStream) {
+    camStream.getTracks().forEach(t => t.stop())
+    camStream = null
+    video.style.display = "none"
+    placeholder.style.display = "block"
+    btn.textContent = "START CAMERA"
+    return
+  }
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: true })
+    video.srcObject = camStream
+    video.style.display = "block"
+    placeholder.style.display = "none"
+    btn.textContent = "STOP CAMERA"
+  } catch(e) {
+    alert("Camera access denied or not available.")
+  }
+}
+</script>
+</body>
+</html>
